@@ -388,11 +388,17 @@ const forms = {
     const name = $('c-name').value.trim();
     const secret = $('c-secret').value;
     const solo = $('c-solo').value || null;
-    const copy = $('c-from').value === 'copy';
+    const from = $('c-from').value;
     if (name.length < 2) return shareSay('Enter a name of 2 characters or more.', true);
     if (secret.length < 6) return shareSay('Enter a secret of 6 characters or more.', true);
     return shareRun(async () => {
-      const save = structuredClone(copy ? app.save : defaultSave(app.base));
+      let source = from === 'screen' ? app.save : from === 'draft' ? app.draft : defaultSave(app.base);
+      if (from.startsWith('name:')) {
+        const raw = await shared.getBuild(from.slice(5));
+        if (!raw) throw new Error('The build to copy is no longer in the list.');
+        source = cleanShared(raw, app.base);
+      }
+      const save = structuredClone(source);
       save.solo = solo;
       if (solo) save.planTogether = false;
       await shared.createBuild(name, secret, forSharing(save));
