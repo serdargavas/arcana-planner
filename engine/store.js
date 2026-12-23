@@ -21,6 +21,7 @@ export function defaultSave(cls) {
     presets: structuredClone(cls.defaultPresets),
     active: { pve: 'pve', pvp: 'pvp' },
     planTogether: false,
+    solo: null, // 'pve' or 'pvp' when only that build is used
     pins: defaultPins(cls),
     picks: {},
     bans: {},
@@ -79,7 +80,8 @@ export function migrate(raw, cls) {
     },
     presets: Array.isArray(raw.presets) && raw.presets.length ? raw.presets : d.presets,
     active: { ...d.active, ...raw.active },
-    planTogether: raw.planTogether === true,
+    planTogether: raw.planTogether === true && !LOADOUTS.includes(raw.solo),
+    solo: LOADOUTS.includes(raw.solo) ? raw.solo : null,
     pins: readPins(raw, cls),
     picks: readPicks(raw.picks, cls),
     bans: readBans(raw.bans, cls),
@@ -148,6 +150,12 @@ export function cleanShared(raw, cls) {
   for (const p of presets) delete p.was;
   const keys = [...SHARED_SLOTS, ...LOADOUTS.flatMap(l => LOADOUT_SLOTS.map(s => `${l}.${s}`))];
   const only = o => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+  const num = (def, v) => (typeof def === 'number' ? (typeof v === 'number' && v >= 0 && v <= 1e9 ? v : def)
+    : Array.isArray(def) ? def.map((x, i) => num(x, v?.[i]))
+      : def && typeof def === 'object' ? Object.fromEntries(Object.entries(def).map(([k, x]) => [k, num(x, v?.[k])])) : def);
+  const rules = num(DEFAULT_RULES, save.rules);
+  rules.version = DEFAULT_RULES.version;
+  rules.effectCap = int(rules.effectCap, 1, 6);
   return {
     ...d, presets, active,
     character: {
@@ -157,7 +165,8 @@ export function cleanShared(raw, cls) {
       shared: cards(ch.shared, SHARED_SLOTS),
       loadouts: Object.fromEntries(LOADOUTS.map(l => [l, cards(ch.loadouts[l], LOADOUT_SLOTS)])),
     },
-    planTogether: save.planTogether, pins: save.pins, picks: only(save.picks), bans: only(save.bans),
+    planTogether: save.planTogether, solo: save.solo, pins: save.pins, picks: only(save.picks), bans: only(save.bans), rules,
+    learnedPools: Object.fromEntries(entries(save.learnedPools).filter(([s, v]) => [...SHARED_SLOTS, ...LOADOUT_SLOTS].includes(s) && Array.isArray(v)).map(([s, v]) => [s, [...new Set(v.filter(known))]])),
   };
 }
 
