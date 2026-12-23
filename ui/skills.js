@@ -40,14 +40,14 @@ export function skillsHTML(app) {
   const setOpts = [['', 'Any set'], ...Object.entries(SETS).map(([k, s]) => [k, `${s.name} (${s.card})`])];
   const bonus = (set, n) => (SETS[set] ? `${n} cards: ${SETS[set][n === 2 ? 'two' : 'four']}` : 'No set bonus wanted, so any set will do.');
   const th = `<div class="tr th"><span>Skill</span><span>Base</span><span>Ring</span><span>Cards now</span><span>Target</span><span>Priority</span><span>On Chalice</span><span>After plan</span></div>`;
-  const group = (title, note, type) => `<div class="grp"><h3>${title}</h3><p class="mute small" style="margin-top:4px">${note}</p><div class="tbl">${th}${cls.skills.filter(s => s.type === type && (!ui.only || (preset.skills[s.id]?.tier ?? 'none') !== 'none')).map(s => row(app, s, lv, preset)).join('')}</div></div>`;
+  const group = (title, note, type) => `<div class="grp"><h3>${title}</h3><p class="mute small" style="margin-top:8px">${note}</p><div class="tbl">${th}${cls.skills.filter(s => s.type === type && (!ui.only || (preset.skills[s.id]?.tier ?? 'none') !== 'none')).map(s => row(app, s, lv, preset)).join('')}</div></div>`;
   const uncertain = save.character.uncertain ?? [];
   return `<h2>Skills you want in ${LOADOUT_NAMES[l]}</h2>
-    <p class="mute" style="margin-top:8px;max-width:70ch">Must comes first. Want goes in if it fits. Extra only fills free lines on cards you are getting anyway. Lines still free go to skills that can reach 16 or 20, where they give extra Combat Power.</p>
+    <p class="mute" style="margin-top:12px;max-width:70ch">Must comes first. Want goes in if it fits. Extra only fills free lines on cards you are getting anyway. Lines still free go to skills that can reach 16 or 20, where they give extra Combat Power.</p>
     ${uncertain.length ? `<p class="bad" style="margin-top:12px">One imported card could not be read, so these base levels may be off: ${esc(uncertain.map(s => app.name(s)).join(', '))}. Enter that card above, then <button class="link" data-act="recompute">recalculate base levels</button>.</p>` : ''}
     <div class="setup">
       <div><label class="f">Preset<select id="preset">${options(list.map(p => [p.id, p.name]), preset.id)}</select></label>
-        <div class="row" style="gap:0 16px"><button class="link" data-act="preset-copy">Duplicate</button><button class="link" data-act="preset-name">Rename</button>${list.length > 1 ? '<button class="link" data-act="preset-del">Delete</button>' : ''}</div>
+        <div class="row" style="gap:0 24px"><button class="link" data-act="preset-copy">Duplicate</button><button class="link" data-act="preset-name">Rename</button>${list.length > 1 ? '<button class="link" data-act="preset-del">Delete</button>' : ''}</div>
         ${ui.renaming ? `<input class="text" id="preset-name" value="${esc(preset.name)}" aria-label="Preset name" maxlength="60">` : ''}</div>
       <div><label class="f">Set for Chalice and Parchment<select id="set-two">${options(setOpts, preset.sets.two)}</select></label><p class="mute small">${esc(bonus(preset.sets.two, 2))}</p></div>
       <div><label class="f">Set for the other 4 cards<select id="set-four">${options(setOpts, preset.sets.four)}</select></label><p class="mute small">${esc(bonus(preset.sets.four, 4))}</p></div>

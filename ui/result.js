@@ -190,8 +190,8 @@ function planSide(app, key) {
   if (c.rolls >= 0.05) steps.push(`Redistribute until the needed levels are met: ${fmtPct(c.p)} per roll, about ${plural(Math.max(1, Math.round(c.rolls)), 'roll')}, ${fmtNum(c.rolls * rules.redist.crystal)} crystals.`);
   const text = c.action === 'keep' ? (c.req.length ? 'It already gives what the build needs here.' : 'The build needs nothing more from this slot.') : '';
   return `<h3>${ACTIONS[c.action]}</h3>${text ? `<p class="mute" style="margin-bottom:12px">${text}</p>` : ''}<div class="lines">${lines.join('')}</div>
-    <p class="small mute" style="margin-top:10px">Press a line with an arrow to change it. Must actives are fixed.</p>
-    ${c.action !== 'keep' && (isNew(c) || cur.grade === 'unique') ? `<button class="btn go" data-act="done" id="done" style="margin-top:12px">${isNew(c) ? 'I have this card now' : 'Done, update my card'}</button>` : ''}
+    <p class="small mute" style="margin-top:14px">Press a line with an arrow to change it. Must actives are fixed.</p>
+    ${c.action !== 'keep' && (isNew(c) || cur.grade === 'unique') ? `<button class="btn go" data-act="done" id="done" style="margin-top:20px">${isNew(c) ? 'I have this card now' : 'Done, update my card'}</button>` : ''}
     ${edited ? '<button class="link" data-act="unpick">Undo my changes to this card</button>' : ''}
     ${steps.length ? `<ol class="do">${steps.map(s => `<li>${s}</li>`).join('')}</ol>` : ''}`;
 }
@@ -223,7 +223,7 @@ export function cardHTML(app) {
   const { set } = look(app, key);
   const other = LOADOUT_NAMES[otherBuild(app)];
   return `<div class="panel"><div class="cardhead"><div><h2>${esc(cardName(slot, set))}</h2>
-      <p class="mute small" style="margin-top:4px">${key.includes('.') ? `Only used in ${LOADOUT_NAMES[app.ui.loadout]}` : `The same card is used in ${other}. <span class="ot">Blue</span> marks its Must skills.${app.save.planTogether ? ' The plan covers both builds.' : ` This plan does not cover them. <button class="link" data-act="both">Plan for both builds</button>`}`}</p></div></div>
+      <p class="mute small" style="margin-top:8px">${key.includes('.') ? `Only used in ${LOADOUT_NAMES[app.ui.loadout]}` : `The same card is used in ${other}. <span class="ot">Blue</span> marks its Must skills.${app.save.planTogether ? ' The plan covers both builds.' : ` This plan does not cover them. <button class="link" data-act="both">Plan for both builds</button>`}`}</p></div></div>
     <div class="cols"><div>${planSide(app, key)}</div><div>${editor(app, key)}</div></div></div>`;
 }
 
