@@ -7,7 +7,7 @@ import { bookmarkletHref } from './engine/bookmarklet.js';
 import { run } from './ui/runner.js';
 import { clampInt, copyText, slotOf, GRADES, LOADOUT_NAMES } from './ui/common.js';
 import { spreadHTML, stepsHTML, cardHTML, barHTML, planCard } from './ui/result.js';
-import { skillsHTML, shareHTML } from './ui/skills.js';
+import { skillsHTML, shareHTML, canEdit } from './ui/skills.js';
 import { morph } from './ui/morph.js';
 import * as fx from './ui/fx.js';
 import * as shared from './ui/share.js';
@@ -20,7 +20,9 @@ try { storage = window.localStorage; storage.getItem('probe'); } catch { storage
 const app = {
   raw: null, base: null, cls: null, save: null, plan: null,
   ui: { loadout: 'pve', sel: 'chalice', open: [], renaming: false, editLine: null, only: false },
-  share: { names: [], viewing: null, mine: null, own: null, msg: null, busy: false },
+  // viewing: name of the shared build on screen, or null for the draft kept in this browser
+  share: { names: [], viewing: null, secrets: Object.create(null), draft: false, form: '', shown: '', msg: null, busy: false, state: '' },
+  draft: null,
   name: id => app.cls.byId.get(id)?.name ?? id,
   preset: () => presetById(app.save, app.save.active[app.ui.loadout]) ?? app.save.presets.find(p => p.loadout === app.ui.loadout),
   keys: () => slotKeysFor(app.ui.loadout),
@@ -33,7 +35,7 @@ function draw() {
   const a = document.activeElement;
   const keep = a?.id && a.closest('main,header') ? { id: a.id, value: 'value' in a && a.matches('input,textarea') && a.type !== 'checkbox' ? a.value : null } : null;
   const parts = {
-    switch: `<div class="seg" role="group" aria-label="Build">${Object.entries(LOADOUT_NAMES).map(([l, t]) => `<button id="b-${l}" data-act="loadout" data-v="${l}" aria-pressed="${app.ui.loadout === l}">${t}</button>`).join('')}</div>`,
+    switch: app.save.solo ? `<div class="solo"><b>${LOADOUT_NAMES[app.save.solo]} only</b><button class="link" data-act="unsolo">Add ${LOADOUT_NAMES[app.save.solo === 'pve' ? 'pvp' : 'pve']}</button></div>` : `<div class="seg" role="group" aria-label="Build">${Object.entries(LOADOUT_NAMES).map(([l, t]) => `<button id="b-${l}" data-act="loadout" data-v="${l}" aria-pressed="${app.ui.loadout === l}">${t}</button>`).join('')}</div>`,
     's-spread': spreadHTML(app), 's-steps': stepsHTML(app), 's-card': cardHTML(app), 's-skills': skillsHTML(app), 's-more': moreHTML(app), 's-bar': barHTML(app),
     ...(shared.enabled ? { 's-share': shareHTML(app) } : {}),
   };
@@ -54,7 +56,7 @@ function draw() {
 /* motion after a redraw: only for what really changed */
 function effects() {
   const cards = [...document.querySelectorAll('.card')];
-  const now = { build: `${app.ui.loadout}|${app.share.viewing}`, sel: app.ui.sel, title: document.querySelector('.head h2')?.textContent, cost: document.querySelector('.cost')?.textContent, steps: $('s-steps').textContent, cards: cards.map(c => `${c.querySelector('.tag')?.textContent}|${[...c.querySelectorAll('.ic')].map(i => i.title + i.querySelector('i')?.textContent)}`) };
+  const now = { build: `${app.ui.loadout}|${app.share.viewing}`, ready: Boolean(app.plan), sel: app.ui.sel, title: document.querySelector('.head h2')?.textContent, cost: document.querySelector('.cost')?.textContent, steps: $('s-steps').textContent, cards: cards.map(c => `${c.querySelector('.tag')?.textContent}|${[...c.querySelectorAll('.ic')].map(i => i.title + i.querySelector('i')?.textContent)}`) };
   fx.tint(cards.find(c => c.getAttribute('aria-pressed') === 'true')?.querySelector('img')?.className);
   const was = faces;
   faces = now;
@@ -62,6 +64,7 @@ function effects() {
   else if (app.plan) cards.forEach((c, i) => { if (!now.cards[i].startsWith('undefined') && now.cards[i] !== was.shown?.[i]) fx.flip(c); });
   now.shown = now.cards.map((c, i) => (c.startsWith('undefined') ? was?.shown?.[i] ?? c : c));
   if (was && was.sel !== now.sel) fx.rise(document.querySelectorAll('#s-card .panel > *'));
+  else if (was && !was.ready && now.ready) fx.rise(document.querySelectorAll('#s-card .cols > :first-child > *, .cost > *'));
   if (was && was.title !== now.title) fx.gleam(document.querySelector('.gleam'));
   if (was && was.cost !== now.cost) document.querySelectorAll('.cost b').forEach(fx.pop);
   if (was && was.steps !== now.steps) fx.rise(document.querySelectorAll('.steps li'));
@@ -88,15 +91,18 @@ async function pump() {
   running = false;
   clearTimeout(busy);
   $('stage').classList.remove('busy');
-  if (loadout === app.ui.loadout && !dirty) { app.plan = plan; app.planned = save; draw(); }
+  if (loadout === app.ui.loadout && save === app.save && !dirty) { app.plan = plan; app.planned = save; draw(); }
   if (dirty) pump();
 }
 
 const past = [];
 function store() {
-  if (app.share.viewing) return; // someone else's build is never written over yours
-  writeSave(storage, app.save);
-  syncShared();
+  const { viewing, secrets } = app.share;
+  if (viewing === null) {
+    app.draft = app.save;
+    app.share.draft = true;
+    writeSave(storage, app.save);
+  } else if (viewing in secrets) queueSave(); // without the secret, changes stay on this screen
 }
 function update(fn, { plan = true } = {}) {
   const next = structuredClone(app.save);
@@ -211,39 +217,26 @@ const acts = {
     fx.burst($(`k-${key.replace('.', '-')}`), set);
     update(s => setCard(s.character, key, { slot: c.slot, set, grade: 'unique', plus: 5, effects: Object.entries(c.split).map(([skill, lv]) => ({ skill, lv })) }));
   },
-  share: () => {
-    const name = $('share-name').value.trim();
-    if (name.length < 2) return shareSay('Enter a name of 2 characters or more.', true);
-    const mine = { name, key: shared.newKey() };
+  form: b => openForm(app.share.form === b.dataset.v ? '' : b.dataset.v),
+  lock: () => {
+    const { viewing } = app.share;
+    flush().then(() => { forget(viewing); shareSay(`Locked. This browser no longer knows the secret of ${viewing}.`); });
+  },
+  link: () => copyText(location.href.split('#')[0] + hashOf(app.share.viewing)).then(ok => shareSay(ok ? 'Link copied.' : 'Could not copy. The address of this page is the link.', !ok)),
+  remove: b => {
+    if (!armed(b, 'Press again to delete it for everyone')) return;
+    const { viewing, secrets } = app.share;
     shareRun(async () => {
-      await shared.saveBuild(name, mine.key, forSharing(app.save));
-      app.share.mine = mine;
-      try { storage?.setItem('aion2-arcana-share', JSON.stringify(mine)); } catch { /* the list still has the build */ }
+      dropQueue();
+      await shared.removeBuild(viewing, secrets[viewing]);
+      forget(viewing);
       await loadNames();
-      return 'Shared. Others can now pick your name in this list.';
+      closeForm();
+      await openBuild(first());
+      return `${viewing} is deleted.`;
     });
   },
-  unshare: b => {
-    if (!armed(b, 'Press again to remove it')) return;
-    shareRun(async () => {
-      await shared.removeBuild(app.share.mine.name, app.share.mine.key);
-      app.share.mine = null;
-      try { storage?.removeItem('aion2-arcana-share'); } catch { /* nothing kept */ }
-      await loadNames();
-      return 'Removed from the list.';
-    });
-  },
-  'view-mine': () => view(null),
-  take: b => {
-    if (!armed(b, 'This replaces your build. Press again')) return;
-    const copy = app.save;
-    const own = app.share.own;
-    app.share.viewing = null;
-    app.share.own = null;
-    app.save = own;
-    past.length = 0;
-    replaceSave(copy);
-  },
+  unsolo: () => update(s => { s.solo = null; }),
   both: () => update(s => { s.planTogether = true; }),
   line: b => { app.ui.editLine = app.ui.editLine === b.dataset.v ? null : b.dataset.v; draw(); },
   'pick-lv': b => {
@@ -336,13 +329,22 @@ const acts = {
 };
 
 /* shared builds */
+const SECRETS = 'aion2-arcana-secrets';
+const LAST = 'aion2-arcana-last';
+const keep = (k, v) => { try { storage?.setItem(k, v); } catch { /* only lasts until the page closes */ } };
+const hashOf = name => (name === null ? '' : `#${encodeURIComponent(name)}`);
 const forSharing = save => {
   const { sample, imported, uncertain, ...character } = save.character;
-  return { version: save.version, character, presets: save.presets, active: save.active, planTogether: save.planTogether, pins: save.pins, picks: save.picks, bans: save.bans };
+  return { version: save.version, character, presets: save.presets, active: save.active, planTogether: save.planTogether, solo: save.solo, pins: save.pins, picks: save.picks, bans: save.bans, rules: save.rules, learnedPools: save.learnedPools };
 };
+function remember(name, secret) { app.share.secrets[name] = secret; keep(SECRETS, JSON.stringify(app.share.secrets)); }
+function forget(name) { delete app.share.secrets[name]; keep(SECRETS, JSON.stringify(app.share.secrets)); }
+
 function shareSay(text, bad = false) { app.share.msg = text ? { text, bad } : null; draw(); }
 async function shareRun(fn) {
+  if (app.share.busy) return;
   app.share.busy = true;
+  app.share.msg = null;
   draw();
   let text = ''; let bad = false;
   try { text = await fn(); } catch (e) { text = e.message; bad = true; }
@@ -350,46 +352,175 @@ async function shareRun(fn) {
   shareSay(text, bad);
 }
 async function loadNames() { app.share.names = (await shared.listBuilds() ?? []).filter(n => typeof n?.name === 'string'); }
-let syncTimer = 0;
-function syncShared() {
-  if (!shared.enabled || !app.share.mine) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(async () => {
-    const { mine, viewing, own } = app.share;
-    if (!mine) return;
-    try {
-      await shared.saveBuild(mine.name, mine.key, forSharing(viewing ? own : app.save));
-      if (app.share.msg?.bad) shareSay('');
-    } catch (e) { shareSay(`Your last change is not in the list yet. ${e.message}`, true); }
-  }, 1500);
-}
-function show(save) {
-  app.save = save;
-  app.cls = withLearnedPools(app.base, save.learnedPools);
-  app.plan = null;
-  app.ui.editLine = null;
-  past.length = 0;
+const listed = name => app.share.names.find(n => n.name.toLowerCase() === name?.toLowerCase())?.name;
+// The build to open when none was asked for: the main one, or else the draft.
+const first = () => app.share.names.find(n => n.main)?.name ?? null;
+
+function openForm(form) {
+  const { share } = app;
+  share.form = form;
+  share.msg = null;
+  if (form) share.shown = form; // a closing form keeps its content while it folds away
   draw();
-  replan();
+  if (!form) return;
+  const el = $(`f-${form}`);
+  el.reset();
+  el.querySelector('input').focus({ preventScroll: true });
 }
-async function view(name) {
-  if (!name) {
-    const { own } = app.share;
-    if (!own) return;
-    Object.assign(app.share, { viewing: null, own: null, msg: null });
-    show(own);
-    return;
+const closeForm = () => { app.share.form = ''; };
+
+const forms = {
+  'f-unlock': () => {
+    const secret = $('u-secret').value;
+    const { viewing } = app.share;
+    if (!secret) return shareSay('Enter the secret first.', true);
+    return shareRun(async () => {
+      await shared.checkSecret(viewing, secret);
+      remember(viewing, secret);
+      $('f-unlock').reset();
+      closeForm();
+      // Start from what is stored, not from changes tried before unlocking.
+      await openBuild(viewing);
+      return `You can edit ${viewing} now.`;
+    });
+  },
+  'f-create': () => {
+    const name = $('c-name').value.trim();
+    const secret = $('c-secret').value;
+    const solo = $('c-solo').value || null;
+    const copy = $('c-from').value === 'copy';
+    if (name.length < 2) return shareSay('Enter a name of 2 characters or more.', true);
+    if (secret.length < 6) return shareSay('Enter a secret of 6 characters or more.', true);
+    return shareRun(async () => {
+      const save = structuredClone(copy ? app.save : defaultSave(app.base));
+      save.solo = solo;
+      if (solo) save.planTogether = false;
+      await shared.createBuild(name, secret, forSharing(save));
+      remember(name, secret);
+      $('f-create').reset();
+      closeForm();
+      await loadNames();
+      await openBuild(name);
+      return `${name} is in the list. Keep its secret somewhere safe.`;
+    });
+  },
+  'f-settings': () => {
+    const name = $('s-name').value.trim();
+    const secret = $('s-secret').value;
+    const { viewing, secrets } = app.share;
+    if (!name && !secret) return shareSay('Enter a new name or a new secret.', true);
+    if (name && name.length < 2) return shareSay('Enter a name of 2 characters or more.', true);
+    if (secret && secret.length < 6) return shareSay('Enter a secret of 6 characters or more.', true);
+    return shareRun(async () => {
+      await flush();
+      const old = secrets[viewing];
+      await shared.changeBuild(viewing, old, name || null, secret || null);
+      forget(viewing);
+      const now = name || viewing;
+      remember(now, secret || old);
+      app.share.viewing = now;
+      mark();
+      $('f-settings').reset();
+      closeForm();
+      await loadNames();
+      return 'Settings saved.';
+    });
+  },
+};
+
+/* saving: the newest version waits a moment, then goes out; one request at a time */
+let queued = null;
+let sending = Promise.resolve();
+let saveTimer = 0;
+const setState = state => { if (app.share.state !== state) { app.share.state = state; draw(); } };
+function queueSave() {
+  const { viewing, secrets } = app.share;
+  queued = { name: viewing, secret: secrets[viewing], data: forSharing(app.save) };
+  app.share.state = 'saving';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 900);
+}
+function dropQueue() { clearTimeout(saveTimer); queued = null; }
+function flush(last = false) {
+  clearTimeout(saveTimer);
+  const job = queued;
+  queued = null;
+  if (!job) return sending;
+  sending = sending.then(async () => {
+    try {
+      await shared.saveBuild(job.name, job.secret, job.data, last);
+      if (app.share.viewing === job.name && !queued) { if (app.share.msg?.bad) app.share.msg = null; setState('saved'); }
+    } catch (e) {
+      queued ??= job; // goes out with the next change
+      app.share.state = 'failed';
+      shareSay(`Your last change to ${job.name} is not saved yet. ${e.message}`, true);
+    }
+  });
+  return sending;
+}
+addEventListener('pagehide', () => { flush(true); });
+
+/* opening a build: everything is fetched, planned and loaded before it replaces what is on screen */
+function mark() {
+  const { viewing } = app.share;
+  keep(LAST, JSON.stringify(viewing));
+  history.replaceState(null, '', location.pathname + location.search + hashOf(viewing));
+}
+const within = (p, ms) => Promise.race([p, new Promise(res => { setTimeout(res, ms); })]);
+const picture = src => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); };
+let opening = 0;
+async function openBuild(name) {
+  const turn = ++opening;
+  loader(name === null ? 'Opening your draft' : `Opening ${name}`);
+  try {
+    await flush();
+    let save = app.draft;
+    if (name !== null) {
+      const raw = await shared.getBuild(name);
+      if (!raw) throw new Error('That build is no longer in the list.');
+      save = cleanShared(raw, app.base);
+    }
+    const loadout = save.solo ?? app.ui.loadout;
+    let plan;
+    try { plan = await run('plan', { save, rawClass: app.raw, loadout }); } catch (e) { plan = { error: e.message, cards: [], missed: [], levels: {} }; }
+    if (turn !== opening) return;
+    dirty = false;
+    clearTimeout(timer);
+    past.length = 0;
+    app.save = save;
+    app.planned = save;
+    app.plan = plan;
+    app.cls = withLearnedPools(app.base, save.learnedPools);
+    Object.assign(app.ui, { loadout, editLine: null, renaming: false, sel: app.ui.sel.includes('.') ? `${loadout}.${slotOf(app.ui.sel)}` : app.ui.sel });
+    Object.assign(app.share, { viewing: name, state: '' });
+    if (shared.enabled) mark();
+    await within(Promise.all([...spreadHTML(app).matchAll(/src="([^"]+)"/g)].map(m => picture(m[1])).concat(document.fonts?.ready ?? [])), 2500);
+    if (turn !== opening) return;
+    draw();
+  } finally {
+    if (turn === opening) loader(null);
   }
-  await shareRun(async () => {
-    const raw = await shared.getBuild(name);
-    if (!raw) throw new Error('That build is no longer shared.');
-    const save = cleanShared(raw, app.base);
-    app.share.own ??= app.save;
-    app.share.viewing = name;
-    show(save);
+}
+function loader(text) {
+  const el = $('loader');
+  if (text) el.querySelector('p').textContent = text;
+  el.classList.toggle('off', !text);
+  $('app').classList.toggle('loading', Boolean(text));
+  if (!text) { el.classList.remove('first'); fx.reveal(document.querySelectorAll('#s-steps, #s-card, #s-skills > h2, #s-skills > p, .setup, .grp > h3, .tr:not(.th), #s-more details')); }
+}
+const view = name => {
+  if (app.share.form !== 'create') closeForm();
+  return shareRun(async () => {
+    try { await openBuild(name); } catch (e) { drawn['s-share'] = null; throw e; }
     return '';
   });
-}
+};
+document.addEventListener('submit', e => { if (forms[e.target.id]) { e.preventDefault(); forms[e.target.id](); } });
+addEventListener('hashchange', () => {
+  let name = null;
+  try { name = listed(decodeURIComponent(location.hash.slice(1))); } catch { /* not a build link */ }
+  if (name && name !== app.share.viewing) view(name);
+});
 
 document.addEventListener('click', e => {
   if (e.target.closest('a[data-bm]')) { e.preventDefault(); say('importMsg', 'Drag this link to your bookmarks bar. It does nothing here.'); return; }
@@ -411,7 +542,8 @@ document.addEventListener('change', e => {
  
   else if (t.id.startsWith('pin-')) update(s => pin(s, t.id.slice(4), t.checked));
   else if (t.id === 'only') { app.ui.only = t.checked; draw(); }
-  else if (t.id === 'who') view(t.value);
+  else if (t.id === 'who') view(t.value || null);
+  else if (t.id === 'solo') update(s => { s.solo = t.checked ? app.ui.loadout : null; if (s.solo) s.planTogether = false; });
   else if (t.id === 'together') update(s => { s.planTogether = t.checked; });
   else if (t.id === 'preset') update(s => { s.active[app.ui.loadout] = t.value; });
   else if (t.id === 'preset-name') { app.ui.renaming = false; const n = t.value.trim(); editPreset(p => { p.name = n || p.name; }); }
@@ -446,25 +578,37 @@ async function start(hot) {
   try {
     app.raw = await (await fetch('data/gladiator.json')).json();
   } catch (e) {
+    loader(null);
     $('s-spread').innerHTML = '<div class="wrap"><h2>The skill data did not load</h2><p>Reload the page to try again.</p></div>';
     return;
   }
   app.base = indexClass(app.raw);
-  const first = !storage?.getItem('aion2-arcana-planner');
+  const fresh = !storage?.getItem('aion2-arcana-planner');
   app.save = loadSave(storage, app.base).save;
   if (hot?.save) try { app.save = migrate(hot.save, app.base); } catch { /* keep the stored save */ }
   if (hot?.ui && 'loadout' in hot.ui) Object.assign(app.ui, hot.ui);
-  if (first && isBlank(app.save)) sample(app.save.character);
+  if (fresh && isBlank(app.save)) sample(app.save.character);
+  app.draft = app.save;
+  app.share.draft = !fresh;
   app.cls = withLearnedPools(app.base, app.save.learnedPools);
-  window.claude?.hot?.snapshot?.(() => ({ save: app.share.own ?? app.save, ui: app.ui }));
-  draw();
-  replan();
+  window.claude?.hot?.snapshot?.(() => ({ save: app.draft, ui: app.ui }));
   fx.start();
   new IntersectionObserver(([e]) => $('s-bar').classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 0)).observe($('stage'));
+  let name = null;
   if (shared.enabled) {
     $('s-share').hidden = false;
-    try { app.share.mine = JSON.parse(storage?.getItem('aion2-arcana-share') ?? 'null'); } catch { /* not shared from here */ }
-    loadNames().then(draw, e => shareSay(e.message, true));
+    try { Object.assign(app.share.secrets, JSON.parse(storage?.getItem(SECRETS) ?? '{}')); storage?.removeItem('aion2-arcana-share'); } catch { /* nothing remembered */ }
+    try {
+      await loadNames();
+      let asked; let last;
+      try { asked = decodeURIComponent(location.hash.slice(1)); last = JSON.parse(storage?.getItem(LAST) ?? 'null'); } catch { /* open the main one */ }
+      name = listed(asked) ?? listed(last) ?? first();
+      if (asked && !listed(asked)) app.share.msg = { text: `${asked} is not in the list.`, bad: true };
+    } catch (e) { app.share.msg = { text: e.message, bad: true }; }
+  }
+  try { await openBuild(name); } catch (e) {
+    app.share.msg = { text: e.message, bad: true };
+    await openBuild(null);
   }
 }
 const hot = window.claude?.hot;

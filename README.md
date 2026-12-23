@@ -12,6 +12,12 @@ Locally: `python3 -m http.server`, then open http://localhost:8000.
 
 ## How sharing works
 
-The first browser to save a name owns it. It keeps a random key, and the database stores only the key's hash. Visitors cannot read or write the table, only call the four functions in the schema. To remove someone's build, delete its row in Supabase.
+Anyone can look at every build and create one. Changing a build takes its secret. The database stores only a bcrypt hash of it, so a lost secret cannot be recovered, only replaced:
+
+```sql
+update public.builds set secret_hash = extensions.crypt('new secret', extensions.gen_salt('bf', 9)) where id = 'name in lower case';
+```
+
+Visitors cannot read or write the table, only call the functions granted in the schema. The build with `main = true` opens first.
 
 Card and skill art belongs to NCSOFT.
