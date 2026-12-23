@@ -1,0 +1,81 @@
+{
+  "id": "gladiator",
+  "name": "Gladiator",
+  "skills": [
+    { "id": "rending-blow", "gameId": 11010000, "name": "Rending Blow", "type": "active" },
+    { "id": "keen-strike", "gameId": 11020000, "name": "Keen Strike", "type": "active" },
+    { "id": "crushing-wave", "gameId": 11050000, "name": "Crushing Wave", "type": "active" },
+    { "id": "ruinous-blow", "gameId": 11100000, "name": "Ruinous Blow", "type": "active" },
+    { "id": "overhead-slam", "gameId": 11170000, "name": "Overhead Slam", "type": "active" },
+    { "id": "leaping-slam", "gameId": 11190000, "name": "Leaping Slam", "type": "active" },
+    { "id": "ankle-slice", "gameId": 11200000, "name": "Ankle Slice", "type": "active" },
+    { "id": "defiance", "gameId": 11260000, "name": "Defiance", "type": "active" },
+    { "id": "sword-aura-rampage", "gameId": 11280000, "name": "Sword Aura Rampage", "type": "active" },
+    { "id": "mocking-blade", "gameId": 11290000, "name": "Mocking Blade", "type": "active" },
+    { "id": "aerial-snare", "gameId": 11300000, "name": "Aerial Snare", "type": "active" },
+    { "id": "rush-strike", "gameId": 11360000, "name": "Rush Strike", "type": "active" },
+    { "id": "survival-stance", "gameId": 11710000, "name": "Survival Stance", "type": "passive" },
+    { "id": "protection-armor", "gameId": 11720000, "name": "Protection Armor", "type": "passive" },
+    { "id": "blood-absorption", "gameId": 11730000, "name": "Blood Absorption", "type": "passive" },
+    { "id": "identify-weakness", "gameId": 11740000, "name": "Identify Weakness", "type": "passive" },
+    { "id": "attack-preparation", "gameId": 11750000, "name": "Attack Preparation", "type": "passive" },
+    { "id": "impact-hit", "gameId": 11760000, "name": "Impact Hit", "type": "passive" },
+    { "id": "destructive-impulse", "gameId": 11770000, "name": "Destructive Impulse", "type": "passive" },
+    { "id": "experienced-counterstrike", "gameId": 11780000, "name": "Experienced Counterstrike", "type": "passive" },
+    { "id": "survival-willpower", "gameId": 11790000, "name": "Survival Willpower", "type": "passive" },
+    { "id": "murderous-burst", "gameId": 11800000, "name": "Murderous Burst", "type": "passive" }
+  ],
+  "pools": {
+    "chalice": ["rending-blow", "keen-strike", "crushing-wave", "ruinous-blow", "overhead-slam", "leaping-slam", "ankle-slice", "defiance", "sword-aura-rampage", "mocking-blade", "aerial-snare", "rush-strike", "survival-stance", "protection-armor", "blood-absorption", "identify-weakness", "attack-preparation", "impact-hit", "destructive-impulse", "experienced-counterstrike", "survival-willpower", "murderous-burst"],
+    "parchment": ["overhead-slam", "keen-strike", "leaping-slam", "ankle-slice", "aerial-snare", "ruinous-blow"],
+    "compass": ["rending-blow", "mocking-blade", "rush-strike", "crushing-wave", "sword-aura-rampage", "defiance"],
+    "bell": ["attack-preparation", "blood-absorption", "destructive-impulse", "survival-stance", "survival-willpower"],
+    "mirror": ["experienced-counterstrike", "identify-weakness", "impact-hit", "murderous-burst", "protection-armor"],
+    "scales": ["rending-blow", "keen-strike", "crushing-wave", "ruinous-blow", "overhead-slam", "leaping-slam", "ankle-slice", "defiance", "sword-aura-rampage", "mocking-blade", "aerial-snare", "rush-strike", "survival-stance", "protection-armor", "blood-absorption", "identify-weakness", "attack-preparation", "impact-hit", "destructive-impulse", "experienced-counterstrike", "survival-willpower", "murderous-burst"]
+  },
+  "defaultCardPassives": {
+    "chalice": ["experienced-counterstrike", "murderous-burst"],
+    "pve.scales": null,
+    "pvp.scales": null
+  },
+  "defaultPresets": [
+    {
+      "id": "pve",
+      "name": "PvE · Punishing Overture",
+      "loadout": "pve",
+      "sets": { "two": "protection", "four": "punishment" },
+      "skills": {
+        "ruinous-blow": { "target": 20, "tier": "must" },
+        "rending-blow": { "target": 20, "tier": "must" },
+        "overhead-slam": { "target": 20, "tier": "must" },
+        "aerial-snare": { "target": 20, "tier": "important" },
+        "sword-aura-rampage": { "target": 16, "tier": "important" },
+        "impact-hit": { "target": null, "tier": "important" },
+        "experienced-counterstrike": { "target": null, "tier": "important" },
+        "murderous-burst": { "target": null, "tier": "important" },
+        "survival-stance": { "target": null, "tier": "bonus" },
+        "attack-preparation": { "target": null, "tier": "bonus" }
+      }
+    },
+    {
+      "id": "pvp",
+      "name": "PvP · Indomitable Dedication",
+      "loadout": "pvp",
+      "sets": { "two": "protection", "four": "indomitable" },
+      "skills": {
+        "ruinous-blow": { "target": 20, "tier": "must" },
+        "rending-blow": { "target": 20, "tier": "must" },
+        "overhead-slam": { "target": 20, "tier": "must" },
+        "rush-strike": { "target": 20, "tier": "must" },
+        "ankle-slice": { "target": 20, "tier": "must" },
+        "defiance": { "target": 20, "tier": "important" },
+        "survival-stance": { "target": null, "tier": "must" },
+        "impact-hit": { "target": null, "tier": "important" },
+        "experienced-counterstrike": { "target": null, "tier": "bonus" },
+        "murderous-burst": { "target": null, "tier": "bonus" },
+        "attack-preparation": { "target": null, "tier": "bonus" },
+        "protection-armor": { "target": null, "tier": "bonus" }
+      }
+    }
+  ]
+}
