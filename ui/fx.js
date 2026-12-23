@@ -94,3 +94,18 @@ export const flip = el => play(el, [{ transform: 'perspective(900px) rotateY(0)'
 export const rise = els => [...els].forEach((el, i) => play(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: i * 45 }));
 export const pop = el => play(el, [{ transform: 'scale(1.16)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 420 });
 export const gleam = el => play(el, [{ backgroundPosition: '130% 0' }, { backgroundPosition: '-60% 0' }], { duration: 1500, easing: 'ease-in-out' });
+
+// Parts further down fade in the first time they scroll into view.
+let watcher = null;
+export function reveal(els) {
+  watcher?.disconnect();
+  if (still.matches) return;
+  watcher = new IntersectionObserver(list => {
+    let i = 0;
+    for (const e of list) if (e.isIntersecting) {
+      watcher.unobserve(e.target);
+      play(e.target, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: Math.min(i++, 8) * 45 });
+    }
+  });
+  els.forEach(el => watcher.observe(el));
+}

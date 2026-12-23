@@ -27,7 +27,7 @@ const locked = (app, s) => isMust(app, s) && app.cls.byId.get(s)?.type === 'acti
 // Chalice and Parchment are worn in both builds: what the build you are not looking at needs there.
 const otherBuild = app => (app.ui.loadout === 'pve' ? 'pvp' : 'pve');
 function otherMust(app, key, s) {
-  if (key.includes('.')) return null;
+  if (key.includes('.') || app.save.solo) return null;
   const l = otherBuild(app);
   const cfg = presetById(app.save, app.save.active[l])?.skills[s];
   if (cfg?.tier !== 'must') return null;
@@ -87,7 +87,7 @@ export function spreadHTML(app) {
     <div class="wrap">
       ${app.save.character.sample ? '<p class="sample">These are sample cards and levels. <button class="link" data-act="goto" data-v="import">Import my character</button><button class="link" data-act="clear">Start with no cards</button></p>' : ''}
       <div class="head"><div><h2 aria-live="polite"><span class="gleam">${esc(title)}</span></h2>${sub ? `<p class="sub ${warn ? 'bad' : 'mute'}">${esc(sub)}</p>` : ''}</div>
-      ${t && (t.crystal || t.kinah || t.claims) ? `<div class="cost">${fig(fmtNum(t.crystal), `crystals${both}`)}${fig(fmtKinah(t.kinah), 'kinah')}${fig(fmtNum(t.claims), 'Temple claims')}</div>` : ''}</div>
+      ${t && (t.crystal || t.kinah || t.claims) ? `<div class="cost">${fig(fmtNum(t.crystal), `crystals${both}`)}${fig(fmtKinah(t.kinah), 'kinah')}${fig(fmtNum(t.claims), 'Temple claims')}</div>` : app.plan ? '' : '<div class="cost"><span class="sk" style="width:220px"></span></div>'}</div>
       <div class="spread">${cards}</div>
     </div>`;
 }
@@ -113,7 +113,7 @@ export function stepsHTML(app) {
     return `<li><button data-act="select" data-key="${c.key}" aria-pressed="${app.ui.sel === c.key}">${cardThumb(slot, set)}<span><b>${ACTIONS[c.action]} ${esc(isNew(c) ? cardName(slot, set) : SLOT_NAMES[slot])}</b>${where}<br><span class="mute">${esc(summary(app, c))}</span></span></button></li>`;
   };
   return `<h2>What to change</h2>${list.length ? `<ol class="steps">${list.map(item).join('')}</ol>`
-    : `<p class="mute" style="margin-top:12px">${app.plan ? 'Nothing. Keep all six cards.' : 'Calculating.'}</p>`}
+    : app.plan ? `<p class="mute" style="margin-top:12px">${app.plan.error ? 'No plan to follow.' : 'Nothing. Keep all six cards.'}</p>` : `<div class="lines" style="margin-top:16px" role="status" aria-label="Calculating">${'<span class="sk tall"></span>'.repeat(3)}</div>`}
     ${app.plan?.truncated ? '<p class="mute small" style="margin-top:12px">The search stopped at its time limit, so a cheaper split may exist.</p>' : ''}`;
 }
 
@@ -127,7 +127,8 @@ function whyReplace(app, c, cur) {
 
 function planSide(app, key) {
   const { c, cur, slot } = look(app, key);
-  if (!c) return '<h3>Plan</h3><p class="mute">Calculating.</p>';
+  if (!c && app.plan?.error) return '<h3>Plan</h3><p class="mute">There is no plan for this card.</p>';
+  if (!c) return `<h3>Plan</h3><div class="lines" role="status" aria-label="Calculating">${'<span class="sk"></span>'.repeat(4)}</div>`;
   const rules = app.save.rules;
   const picks = app.save.picks[key] ?? {};
   const edited = Object.keys(picks).length > 0 || (app.save.bans[key] ?? []).length > 0;
@@ -223,7 +224,7 @@ export function cardHTML(app) {
   const { set } = look(app, key);
   const other = LOADOUT_NAMES[otherBuild(app)];
   return `<div class="panel"><div class="cardhead"><div><h2>${esc(cardName(slot, set))}</h2>
-      <p class="mute small" style="margin-top:8px">${key.includes('.') ? `Only used in ${LOADOUT_NAMES[app.ui.loadout]}` : `The same card is used in ${other}. <span class="ot">Blue</span> marks its Must skills.${app.save.planTogether ? ' The plan covers both builds.' : ` This plan does not cover them. <button class="link" data-act="both">Plan for both builds</button>`}`}</p></div></div>
+      <p class="mute small" style="margin-top:8px">${app.save.solo ? `Worn in your ${LOADOUT_NAMES[app.ui.loadout]} build.` : key.includes('.') ? `Only used in ${LOADOUT_NAMES[app.ui.loadout]}` : `The same card is used in ${other}. <span class="ot">Blue</span> marks its Must skills.${app.save.planTogether ? ' The plan covers both builds.' : ` This plan does not cover them. <button class="link" data-act="both">Plan for both builds</button>`}`}</p></div></div>
     <div class="cols"><div>${planSide(app, key)}</div><div>${editor(app, key)}</div></div></div>`;
 }
 

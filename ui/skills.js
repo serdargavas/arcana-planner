@@ -52,19 +52,49 @@ export function skillsHTML(app) {
       <div><label class="f">Set for Chalice and Parchment<select id="set-two">${options(setOpts, preset.sets.two)}</select></label><p class="mute small">${esc(bonus(preset.sets.two, 2))}</p></div>
       <div><label class="f">Set for the other 4 cards<select id="set-four">${options(setOpts, preset.sets.four)}</select></label><p class="mute small">${esc(bonus(preset.sets.four, 4))}</p></div>
     </div>
-    <label class="tick"><input type="checkbox" id="together"${save.planTogether ? ' checked' : ''}><span>Make Chalice and Parchment work for PvE and PvP at once</span></label>
+    <label class="tick"><input type="checkbox" id="solo"${save.solo ? ' checked' : ''}><span>I only use ${LOADOUT_NAMES[l]}</span></label>
+    ${save.solo ? '' : `<label class="tick"><input type="checkbox" id="together"${save.planTogether ? ' checked' : ''}><span>Make Chalice and Parchment work for PvE and PvP at once</span></label>`}
     <label class="tick"><input type="checkbox" id="only"${ui.only ? ' checked' : ''}><span>Hide skills that are Off</span></label>
     ${group('Active skills', 'Ring is the total from both rings. After plan is the level you are sure to get. Up to is with the suggested lines and spare levels. The marks on the bar are 16 and 20.', 'active')}
     ${group('Passive skills', 'With no target number, being on one card is enough. Must also puts it on the Chalice, up to 4 skills.', 'passive')}`;
 }
 
-export function shareHTML(app) {
-  const { names, viewing, mine, msg, busy } = app.share;
-  const list = names.filter(n => n.name.toLowerCase() !== mine?.name.toLowerCase());
-  const opts = `<option value=""${viewing ? '' : ' selected'}>${mine ? `My build (${esc(mine.name)})` : 'My build'}</option>${list.map(n => `<option value="${esc(n.name)}"${viewing === n.name ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}`;
-  const right = viewing
-    ? `<span class="small">You are looking at ${esc(viewing)}'s build. Changes here are not saved.</span><button class="btn go" data-act="view-mine">Back to mine</button><button class="link" data-act="take">Copy it over mine</button>`
-    : mine ? `<span class="small mute">Shared as ${esc(mine.name)}. Your changes update it by themselves.</span><button class="link" data-act="unshare">Stop sharing</button>`
-      : `<input class="text" id="share-name" maxlength="24" placeholder="Your name in the game" aria-label="Your name" value=""><button class="btn go" data-act="share"${busy ? ' disabled' : ''}>Share my build</button>`;
-  return `<label class="who"><span>Builds</span><select id="who">${opts}</select></label><div class="row">${right}</div>${msg ? `<p class="small${msg.bad ? ' bad' : ''}" role="status">${esc(msg.text)}</p>` : ''}`;
+const MODES = [['', 'PvE and PvP'], ['pve', 'PvE only'], ['pvp', 'PvP only']];
+const spin = '<span class="spin" aria-hidden="true"></span>';
+
+function formHTML(app) {
+  const { shown, viewing, busy } = app.share;
+  const go = text => `<button class="btn go" type="submit"${busy ? ' disabled' : ''}>${busy ? spin : ''}${text}</button><button class="link" type="button" data-act="form" data-v="">Cancel</button>`;
+  const secret = (id, label, note) => `<label class="f">${label}<input class="text" id="${id}" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false"${note ? ` placeholder="${note}"` : ''}></label>`;
+  if (shown === 'unlock') {
+    return `<form id="f-unlock"><h3>Edit ${esc(viewing ?? '')}</h3><p class="mute small">Enter its secret. This browser remembers it until you lock the build again.</p>
+      <div class="fields"><label class="f">Secret<input class="text" id="u-secret" type="password" maxlength="60" autocomplete="off"></label></div><div class="row">${go('Unlock')}</div></form>`;
+  }
+  if (shown === 'create') {
+    const copy = app.share.viewing === null && app.share.draft;
+    return `<form id="f-create"><h3>New build</h3><p class="mute small">Everyone can look at it. Only people who know the secret can change it. A lost secret cannot be recovered.</p>
+      <div class="fields"><label class="f">Name<input class="text" id="c-name" maxlength="24" autocomplete="off"></label>${secret('c-secret', 'Secret', '6 characters or more')}
+      <label class="f">Builds you use<select id="c-solo">${options(MODES, '')}</select></label>
+      <label class="f">Start with<select id="c-from">${options([['empty', 'No cards'], ['copy', 'The cards on screen']], copy ? 'copy' : 'empty')}</select></label></div><div class="row">${go('Create build')}</div></form>`;
+  }
+  if (shown === 'settings') {
+    return `<form id="f-settings"><h3>${esc(viewing ?? '')} settings</h3><p class="mute small">Leave a field empty to keep what it has now. A new secret locks out everyone who has the old one.</p>
+      <div class="fields"><label class="f">New name<input class="text" id="s-name" maxlength="24" autocomplete="off" placeholder="${esc(viewing ?? '')}"></label>${secret('s-secret', 'New secret', '6 characters or more')}</div>
+      <div class="row">${go('Save settings')}<button class="link" type="button" data-act="remove">Delete this build</button></div></form>`;
+  }
+  return '';
 }
+
+export function shareHTML(app) {
+  const { names, viewing, draft, msg, form, state } = app.share;
+  const open = canEdit(app);
+  const opts = names.map(n => `<option value="${esc(n.name)}"${viewing === n.name ? ' selected' : ''}>${esc(n.name)}</option>`).join('')
+    + (draft || viewing === null ? `<option value=""${viewing === null ? ' selected' : ''}>Draft, only in this browser</option>` : '');
+  const link = (act, text, v = '') => `<button class="link" data-act="${act}" data-v="${v}" id="a-${act}${v}"${act === 'form' ? ` aria-expanded="${form === v}"` : ''}>${text}</button>`;
+  const right = viewing === null ? '<span class="small mute">Saved in this browser only.</span>'
+    : open ? `<span class="small state ${state}" role="status">${{ saving: 'Saving', saved: 'Saved', failed: 'Not saved yet' }[state] ?? 'Changes save by themselves.'}</span>${link('link', 'Copy link')}${link('form', 'Settings', 'settings')}${link('lock', 'Lock')}`
+      : `<span class="small mute">View only. Changes you try are not saved.</span>${link('link', 'Copy link')}<button class="btn" data-act="form" data-v="unlock" id="a-unlock" aria-expanded="${form === 'unlock'}">Edit this build</button>`;
+  return `<label class="who"><span>Builds</span><select id="who">${opts}</select></label><div class="row">${right}<button class="btn go" data-act="form" data-v="create" id="a-create" aria-expanded="${form === 'create'}">New build</button></div>
+    <div class="drop${form ? ' on' : ''}"${form ? '' : ' inert'}><div>${formHTML(app)}</div></div>${msg ? `<p class="small${msg.bad ? ' bad' : ''}" role="status">${esc(msg.text)}</p>` : ''}`;
+}
+export const canEdit = app => app.share.viewing === null || app.share.viewing in app.share.secrets;

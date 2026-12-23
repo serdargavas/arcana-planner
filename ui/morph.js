@@ -8,6 +8,7 @@ function node(a, b) {
   const typed = a.tagName === 'INPUT' && a.type !== 'checkbox' && a === document.activeElement && a.value !== a.defaultValue;
   const sameValue = a.tagName === 'INPUT' && a.getAttribute('value') === b.getAttribute('value');
   attrs(a, b);
+  if (a.closest('form')) { kids(a, b); return; } // half-filled forms keep what was typed
   if (a.tagName === 'INPUT') {
     if (a.type === 'checkbox') a.checked = b.hasAttribute('checked');
     else if (!(typed && sameValue)) a.value = b.getAttribute('value') ?? '';
