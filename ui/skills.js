@@ -72,10 +72,12 @@ function formHTML(app) {
   }
   if (shown === 'create') {
     const copy = app.share.viewing === null && app.share.draft;
+    const from = [['', 'Nothing, start empty'], ['screen', `${viewing ?? 'Draft'}, as on screen`],
+      ...app.share.names.filter(n => n.name !== viewing).map(n => [`name:${n.name}`, n.name]), ...(viewing !== null && app.share.draft ? [['draft', 'Draft']] : [])];
     return `<form id="f-create"><h3>New build</h3><p class="mute small">Everyone can look at it. Only people who know the secret can change it. A lost secret cannot be recovered.</p>
       <div class="fields"><label class="f">Name<input class="text" id="c-name" maxlength="24" autocomplete="off"></label>${secret('c-secret', 'Secret', '6 characters or more')}
       <label class="f">Builds you use<select id="c-solo">${options(MODES, '')}</select></label>
-      <label class="f">Start with<select id="c-from">${options([['empty', 'No cards'], ['copy', 'The cards on screen']], copy ? 'copy' : 'empty')}</select></label></div><div class="row">${go('Create build')}</div></form>`;
+      <label class="f">Copy from<select id="c-from">${options(from, copy ? 'screen' : '')}</select></label></div><div class="row">${go('Create build')}</div></form>`;
   }
   if (shown === 'settings') {
     return `<form id="f-settings"><h3>${esc(viewing ?? '')} settings</h3><p class="mute small">Leave a field empty to keep what it has now. A new secret locks out everyone who has the old one.</p>
