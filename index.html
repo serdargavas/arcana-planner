@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AION 2 Arcana Planner</title>
+<meta name="claude:search" content="Arcana card planner for AION 2 Global on one page. Set the skill levels a Gladiator build must reach, add ring levels and the cards you own, and it spreads the rest over the 6 cards and says which to keep, enhance, redistribute or replace, with the expected cost. Dark page led by the game's card art. Also called an arcana calculator or build optimizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&family=Marcellus&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top wrap">
+  <h1>Arcana Planner</h1>
+  <p>AION 2 Global, Season 2, Gladiator</p>
+  <nav><button class="link" data-act="undo" id="undo" disabled>Undo</button><button class="link" data-act="goto" data-v="skills">Skills</button><button class="link" data-act="goto" data-v="import">Import</button></nav>
+  <div id="switch"></div>
+</header>
+<main id="app">
+  <section id="s-share" class="wrap" aria-label="Shared builds" hidden></section>
+  <div id="stage"><section id="s-spread" aria-label="Your six cards"></section><canvas id="fx" aria-hidden="true"></canvas></div>
+  <div class="wrap duo">
+    <section id="s-steps" aria-label="What to change"></section>
+    <section id="s-card" aria-label="Selected card"></section>
+  </div>
+  <section id="s-skills" class="wrap" aria-label="Skills"></section>
+  <section id="s-more" class="wrap" aria-label="Import, game values and backup"></section>
+</main>
+<div id="s-bar" aria-label="Plan summary"></div>
+<footer class="wrap">Fan-made planner. Card and skill art belongs to NCSOFT. Set bonuses come from community data. Your data stays in this browser.</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
